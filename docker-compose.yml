@@ -1,0 +1,30 @@
+name: clauseguard
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: clauseguard-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: clauseguard
+      POSTGRES_USER: clauseguard_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+    ports:
+      # Loopback only: the database is not exposed to the local network.
+      - "127.0.0.1:5432:5432"
+      # Windows resolves localhost to ::1 first; without this each connection waits 2s.
+      - "[::1]:5432:5432"
+    volumes:
+      - clauseguard_pgdata:/var/lib/postgresql/data
+      # Runs once, when the data volume is first created.
+      - ./backend/app/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      # TCP check: the temporary server used during init only listens on a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U clauseguard_user -d clauseguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  clauseguard_pgdata:
